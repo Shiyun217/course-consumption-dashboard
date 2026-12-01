@@ -1,0 +1,206 @@
+{
+  "2026-11-30": {
+    "diagnostics": {
+      "source_rows_assessed": 17565,
+      "core_rows_assessed": 17554,
+      "good_student_count": 4753,
+      "good_student_denominator": 17555,
+      "good_student_rate": 0.270764,
+      "avg_consumption": 11.5516,
+      "process_high_ratio": 0.635411,
+      "zero_consumption_ratio": 0.090407,
+      "zero_consumption_count": 1587,
+      "process_high_count": 11154,
+      "lifecycle_stats": {
+        "report_month": "2611",
+        "rows": [
+          {
+            "lifecycle": "M1",
+            "students": 548,
+            "qualified": 498,
+            "completed_total": 8523.0,
+            "expected_total": 8523.0,
+            "zero_consumption_count": 14,
+            "completion_rate": 0.908759,
+            "avg_completed": 15.5529,
+            "avg_expected": 15.5529,
+            "zero_consumption_rate": 0.025547
+          },
+          {
+            "lifecycle": "M2",
+            "students": 782,
+            "qualified": 655,
+            "completed_total": 10905.0,
+            "expected_total": 10905.0,
+            "zero_consumption_count": 14,
+            "completion_rate": 0.837596,
+            "avg_completed": 13.945,
+            "avg_expected": 13.945,
+            "zero_consumption_rate": 0.017903
+          },
+          {
+            "lifecycle": "M3",
+            "students": 638,
+            "qualified": 508,
+            "completed_total": 8712.0,
+            "expected_total": 8712.0,
+            "zero_consumption_count": 15,
+            "completion_rate": 0.796238,
+            "avg_completed": 13.6552,
+            "avg_expected": 13.6552,
+            "zero_consumption_rate": 0.023511
+          },
+          {
+            "lifecycle": "M4",
+            "students": 804,
+            "qualified": 592,
+            "completed_total": 10165.0,
+            "expected_total": 10165.0,
+            "zero_consumption_count": 25,
+            "completion_rate": 0.736318,
+            "avg_completed": 12.643,
+            "avg_expected": 12.643,
+            "zero_consumption_rate": 0.031095
+          },
+          {
+            "lifecycle": "M5",
+            "students": 1036,
+            "qualified": 754,
+            "completed_total": 12899.0,
+            "expected_total": 12899.0,
+            "zero_consumption_count": 52,
+            "completion_rate": 0.727799,
+            "avg_completed": 12.4508,
+            "avg_expected": 12.4508,
+            "zero_consumption_rate": 0.050193
+          },
+          {
+            "lifecycle": "M6",
+            "students": 957,
+            "qualified": 715,
+            "completed_total": 12133.0,
+            "expected_total": 12133.0,
+            "zero_consumption_count": 54,
+            "completion_rate": 0.747126,
+            "avg_completed": 12.6782,
+            "avg_expected": 12.6782,
+            "zero_consumption_rate": 0.056426
+          },
+          {
+            "lifecycle": "M7",
+            "students": 699,
+            "qualified": 481,
+            "completed_total": 8505.0,
+            "expected_total": 8505.0,
+            "zero_consumption_count": 52,
+            "completion_rate": 0.688126,
+            "avg_completed": 12.1674,
+            "avg_expected": 12.1674,
+            "zero_consumption_rate": 0.074392
+          },
+          {
+            "lifecycle": "M8",
+            "students": 738,
+            "qualified": 507,
+            "completed_total": 8725.0,
+            "expected_total": 8725.0,
+            "zero_consumption_count": 59,
+            "completion_rate": 0.686992,
+            "avg_completed": 11.8225,
+            "avg_expected": 11.8225,
+            "zero_consumption_rate": 0.079946
+          },
+          {
+            "lifecycle": "M9",
+            "students": 314,
+            "qualified": 182,
+            "completed_total": 3392.0,
+            "expected_total": 3392.0,
+            "zero_consumption_count": 28,
+            "completion_rate": 0.579618,
+            "avg_completed": 10.8025,
+            "avg_expected": 10.8025,
+            "zero_consumption_rate": 0.089172
+          },
+          {
+            "lifecycle": "M10",
+            "students": 432,
+            "qualified": 262,
+            "completed_total": 4691.0,
+            "expected_total": 4691.0,
+            "zero_consumption_count": 49,
+            "completion_rate": 0.606481,
+            "avg_completed": 10.8588,
+            "avg_expected": 10.8588,
+            "zero_consumption_rate": 0.113426
+          },
+          {
+            "lifecycle": "M11",
+            "students": 443,
+            "qualified": 250,
+            "completed_total": 4649.0,
+            "expected_total": 4649.0,
+            "zero_consumption_count": 42,
+            "completion_rate": 0.564334,
+            "avg_completed": 10.4944,
+            "avg_expected": 10.4944,
+            "zero_consumption_rate": 0.094808
+          },
+          {
+            "lifecycle": "M12",
+            "students": 618,
+            "qualified": 382,
+            "completed_total": 6882.0,
+            "expected_total": 6882.0,
+            "zero_consumption_count": 53,
+            "completion_rate": 0.618123,
+            "avg_completed": 11.1359,
+            "avg_expected": 11.1359,
+            "zero_consumption_rate": 0.085761
+          },
+          {
+            "lifecycle": "M12+",
+            "students": 9545,
+            "qualified": 5368,
+            "completed_total": 102595.0,
+            "expected_total": 102595.0,
+            "zero_consumption_count": 1130,
+            "completion_rate": 0.562389,
+            "avg_completed": 10.7486,
+            "avg_expected": 10.7486,
+            "zero_consumption_rate": 0.118387
+          }
+        ],
+        "missing_first_payment": 0,
+        "m0_excluded": 0
+      },
+      "is_settlement": true,
+      "distribution_counts": {
+        ">=15": 4753,
+        "12<=x<15": 6661,
+        "10<=x<12": 1750,
+        "8<=x<10": 821,
+        "0<x<8": 1982,
+        "x=0": 1587
+      },
+      "excluded_groups": {
+        "BJ-JWSS01大组": 1,
+        "GZ-SS03小组": 1,
+        "TW-BJSS02小组": 5,
+        "BJ-JWSS03小组": 1,
+        "空白": 2,
+        "GZ-CC06小组": 1
+      }
+    },
+    "total": {
+      "group": "总计",
+      "assessed": 17554,
+      "qualified": 11154,
+      "rate": 0.635411,
+      "prior_rate": 0.603224,
+      "lift": 0.032187,
+      "gap_rate": 0.004589,
+      "gap_students": 80.56
+    }
+  }
+}

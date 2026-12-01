@@ -44,7 +44,7 @@
 
   function setHistoryToolbar() {
     const update = document.querySelector('.tools > span');
-    if (update) update.textContent = '分析范围：2025-01 至 2026-08';
+    if (update) update.textContent = `最新结算：${DATA.currentDate} · cohort专题：2025-01至2026-08`;
     const filter = document.getElementById('filterBtn');
     const ai = document.getElementById('aiBtn');
     const scope = document.getElementById('scopeBtn');
@@ -298,6 +298,9 @@
     const packageLift = c.low_package_share_2026_same_period - c.low_package_share_2025_jan_aug;
     const content = document.getElementById('content');
     content.innerHTML = `${projectTabs()}
+      ${DATA.isSettlement ? renderSettlementReview() + renderCurrentLifecycle() : ''}
+      ${renderHistoricalAnalysis()}
+      <div class="panel history-section"><div class="panel-body"><b>历史 cohort 专题档案（观察截止2026年8月）</b><p>以下是原始付费与完课记录匹配的专题，保留其原观察期；最新月度结算及生命周期快照见上方。当前SS结算范围与历史全盘样本不同，同比环比用于描述趋势，不能直接归因为运营动作。</p><a href="november-course-review-2026.html">查看11月课耗复盘与行动计划</a></div></div>
       <section class="history-hero"><div><div class="kicker">COURSE CONSUMPTION REVIEW</div><h1>课耗历史数据分析</h1><p class="subtitle">从月度结构、首单cohort生命周期与套餐门槛三层拆解2025-01至2026-08的课耗表现</p></div><div class="history-scope"><div class="history-scope-row"><span>首单cohort</span><b>2501-2607</b></div><div class="history-scope-row"><span>观察月份</span><b>2501-2608（20个月）</b></div><div class="history-scope-row"><span>生命周期</span><b>M1-M12 / M12+</b></div><div class="history-scope-row"><span>核心判断</span><b>真实课量提升 + 达标门槛结构变化</b></div></div></section>
       <section class="history-kpis"><div class="history-kpi"><div class="history-kpi-label"><span>2026人均完课量</span><span>1-8月同期</span></div><div class="history-kpi-value">${numH(c.avg_completion_2026_same_period)}</div><div class="history-kpi-meta">2025年1-8月为${numH(c.avg_completion_2025_jan_aug)}，同比提升${numH(avgLift)}节（${(avgLift/c.avg_completion_2025_jan_aug*100).toFixed(1)}%）</div></div><div class="history-kpi"><div class="history-kpi-label"><span>2026高课耗达成</span><span>1-8月同期</span></div><div class="history-kpi-value">${pctH(c.high_rate_2026_same_period)}</div><div class="history-kpi-meta">较2025年1-8月${pctH(c.high_rate_2025_jan_aug)}提升${ppH(highLift)}</div></div><div class="history-kpi"><div class="history-kpi-label"><span>低消套餐占比</span><span>1-8月同期</span></div><div class="history-kpi-value">${pctH(c.low_package_share_2026_same_period)}</div><div class="history-kpi-meta">较2025年1-8月${pctH(c.low_package_share_2025_jan_aug)}提升${ppH(packageLift)}</div></div><div class="history-kpi"><div class="history-kpi-label"><span>覆盖cohort学员</span><span>去重ID</span></div><div class="history-kpi-value">${history.diagnostics.paid_cohort_students.toLocaleString('zh-CN')}</div><div class="history-kpi-meta">付费明细X列首单日期在2501-2608范围内</div></div></section>
       <section class="panel history-section"><div class="panel-head"><div><div class="panel-title">不同课耗区间占比分析</div><div class="panel-sub">按每个月sheet的完课量分层，100%堆叠展示结构变化</div></div></div><div class="panel-body">${distributionChart()}</div></section>

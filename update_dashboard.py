@@ -517,6 +517,7 @@ def read_source_summary(path, report_date):
     days_in_month = monthrange(report_date.year, report_date.month)[1]
     month_progress = report_date.day / days_in_month
     is_settlement = report_date.day == days_in_month
+    distribution_counts = {key: 0 for key in ['>=15', '12<=x<15', '10<=x<12', '8<=x<10', '0<x<8', 'x=0']}
     excluded_core = defaultdict(int)
 
     for row in sheet.iter_rows(min_row=2, max_col=64, values_only=True):
@@ -546,6 +547,8 @@ def read_source_summary(path, report_date):
         target = 12 if low_min == 0 else low_min
         qualified = 1 if expected >= target else 0
         core_completed_total += completed
+        band = '>=15' if completed >= 15 else '12<=x<15' if completed >= 12 else '10<=x<12' if completed >= 10 else '8<=x<10' if completed >= 8 else '0<x<8' if completed > 0 else 'x=0'
+        distribution_counts[band] += 1
         process_high_count += 1 if completed >= target * month_progress else 0
         zero_consumption_count += 1 if completed == 0 else 0
 
@@ -619,6 +622,7 @@ def read_source_summary(path, report_date):
             "m0_excluded": lifecycle_m0_excluded,
         },
         "is_settlement": is_settlement,
+        "distribution_counts": distribution_counts,
         "excluded_groups": dict(excluded_core),
     }
     return upsert_payload, diagnostics
@@ -797,7 +801,7 @@ def seed_month_benchmarks(history):
 
 
 def build_dashboard_data(history, diagnostics, report_date):
-    roster_path = Path(__file__).resolve().parent.parent / 'reference' / '港澳人员名单_20261028.csv'
+    roster_path = Path(__file__).resolve().parent.parent / 'reference' / '港澳人员名单_20261128.csv'
     name_map = {}
     if roster_path.exists():
         with roster_path.open(encoding='utf-8-sig', newline='') as roster:
@@ -880,6 +884,9 @@ def build_dashboard_data(history, diagnostics, report_date):
         trend.append({"date": date, "rate": round_float(safe_ratio(qualified, assessed)), "assessed": assessed})
 
     last_month_date = same_day_previous_month(current_date)
+    if diagnostics.get('is_settlement'):
+        prior_month = datetime.fromisoformat(last_month_date)
+        last_month_date = prior_month.replace(day=monthrange(prior_month.year, prior_month.month)[1]).date().isoformat()
     overall_current = next((row for row in history["overall"] if row["date"] == current_date), {})
     overall_prior = next((row for row in history["overall"] if row["date"] == prior_date), {}) if prior_date else {}
     overall_last_month = next((row for row in history["overall"] if row["date"] == last_month_date), {})
@@ -926,6 +933,40 @@ def build_dashboard_data(history, diagnostics, report_date):
         item["delta"] = round_float(current - prior, 6) if current is not None and prior is not None else None
         item["last_month_delta"] = round_float(current - last_month, 6) if current is not None and last_month is not None else None
 
+    historical_analysis = {
+        'distribution': {'months': list(HISTORICAL_DISTRIBUTION_MONTHS), 'buckets': [{'label': b['label'], 'values': list(b['values'])} for b in HISTORICAL_DISTRIBUTION_BUCKETS]},
+        'avgCompletion': {'months': list(HISTORICAL_AVG_COMPLETION['months']), 'values': list(HISTORICAL_AVG_COMPLETION['values'])},
+        'lifecycle': {'columns': LIFECYCLE_COLUMNS, 'rows': [dict(row) for row in LIFECYCLE_PERFORMANCE]},
+    }
+    settlements_path = Path(__file__).with_name('course-settlements.json')
+    settlements = json.loads(settlements_path.read_text(encoding='utf-8')) if settlements_path.exists() else {}
+    if diagnostics.get('is_settlement'):
+        settlements[current_date] = {'diagnostics': diagnostics, 'total': totals}
+    for settlement_date, snapshot in sorted(settlements.items()):
+        settlement_diagnostics = snapshot['diagnostics']
+        settlement_total = snapshot['total']
+        month_key = settlement_date[2:4] + settlement_date[5:7]
+        count = settlement_total['assessed']
+        dist = historical_analysis['distribution']
+        pos = dist['months'].index(month_key) if month_key in dist['months'] else len(dist['months'])
+        if pos == len(dist['months']):
+            dist['months'].append(month_key)
+        for band in dist['buckets']:
+            value = settlement_diagnostics['distribution_counts'][band['label']] / count
+            if pos < len(band['values']):
+                band['values'][pos] = value
+            else:
+                band['values'].append(value)
+        avg = historical_analysis['avgCompletion']
+        if month_key in avg['months']:
+            avg['values'][avg['months'].index(month_key)] = settlement_diagnostics['avg_consumption']
+        else:
+            avg['months'].append(month_key)
+            avg['values'].append(settlement_diagnostics['avg_consumption'])
+        life = historical_analysis['lifecycle']
+        life['rows'] = [row for row in life['rows'] if row['month'] != month_key]
+        life['rows'].append({'month': month_key, 'values': [r['completion_rate'] for r in settlement_diagnostics['lifecycle_stats']['rows']] + [settlement_total['rate']]})
+
     return {
         "currentDate": current_date,
         "isSettlement": diagnostics.get("is_settlement", False),
@@ -940,17 +981,7 @@ def build_dashboard_data(history, diagnostics, report_date):
         "personRows": person_rows,
         "trend": trend,
         "currentLifecycle": diagnostics.get("lifecycle_stats", {"rows": []}),
-        "historicalAnalysis": {
-            "distribution": {
-                "months": HISTORICAL_DISTRIBUTION_MONTHS,
-                "buckets": HISTORICAL_DISTRIBUTION_BUCKETS,
-            },
-            "avgCompletion": HISTORICAL_AVG_COMPLETION,
-            "lifecycle": {
-                "columns": LIFECYCLE_COLUMNS,
-                "rows": LIFECYCLE_PERFORMANCE,
-            },
-        },
+        "historicalAnalysis": historical_analysis,
         "diagnostics": diagnostics,
     }
 
@@ -1351,7 +1382,7 @@ function renderAvgCompletionAnalysis(){
   const a=latestAvgSummary();
   const current=monthLabel(a.month), prior=monthLabel(a.prior), yoy=monthLabel(a.yoyMonth);
   const momentum=a.delta>=0?'人均完课强度环比提升':'人均完课强度环比承压';
-  return `<div class="analysis-block"><h3>二、人均完课量分析</h3><ul class="analysis-list"><li><b>${current}结果：</b>人均完课量 ${num(a.current,2)} 节，较 ${prior} ${a.delta>=0?'+':''}${num(a.delta,2)} 节，较 ${yoy} ${a.yoyDelta>=0?'+':''}${num(a.yoyDelta,2)} 节。</li><li><b>管理判断：</b>${momentum}；结合高课耗占比 ${pct(latestDistributionSummary().high)}，当前提升既来自达标覆盖，也来自已启动学员的持续上课强度。</li><li><b>下月动作：</b>上旬先压降0课耗，中旬集中推动8-12节学员，月末对12-15节做高课耗冲刺，避免只靠少数高课耗学员托住均值。</li></ul></div>`;
+  return `<div class="analysis-block"><h3>二、人均完课量分析</h3><ul class="analysis-list"><li><b>${current}结果：</b>人均完课量 ${num(a.current,2)} 节，较 ${prior} ${a.delta>=0?'+':''}${num(a.delta,2)} 节，较 ${yoy} ${a.yoyDelta>=0?'+':''}${num(a.yoyDelta,2)} 节。</li><li><b>管理判断：</b>${momentum}；结合高课耗占比 ${pct(latestDistributionSummary().high)}，需联合观察达标覆盖和实际完课强度；仅凭汇总不能将变化直接归因于运营动作。</li><li><b>下月动作：</b>上旬先压降0课耗，中旬集中推动8-12节学员，月末对12-15节做高课耗冲刺，避免只靠少数高课耗学员托住均值。</li></ul></div>`;
 }
 function renderLifecycleAnalysis(){
   const l=latestLifecycleSummary();
@@ -1374,7 +1405,8 @@ function renderSettlementReview(){
   const ranked=groups().slice().sort((x,y)=>y.rate-x.rate), best=ranked[0]||{}, weakest=ranked[ranked.length-1]||{};
   const met=ranked.filter(row=>row.rate>=currentTarget()).length;
   const targetDelta=t.rate-currentTarget();
-  return `<section class="panel" id="settlementReview"><div class="panel-head"><div><div class="panel-title">10月课耗结算整体分析</div><div class="panel-sub">截至 ${DATA.currentDate} · 结算值 · 对比9月及2025年10月</div></div></div><div class="panel-body"><div class="history-summary"><div class="history-summary-item"><span>实际完课达标率</span><b>${pct(t.rate)}</b><div class="${cls(targetDelta)}">较63%目标 ${signedPct(targetDelta)}</div></div><div class="history-summary-item"><span>环比9月</span><b class="${cls(DATA.completionRate.last_month_delta)}">${signedPct(DATA.completionRate.last_month_delta)}</b><div>9月 ${pct(DATA.completionRate.last_month)}</div></div><div class="history-summary-item"><span>高课耗层（>=12）</span><b>${pct(d.high)}</b><div class="${cls(d.highDelta)}">环比 ${signedPct(d.highDelta)}</div></div><div class="history-summary-item"><span>人均完课量</span><b>${num(a.current,2)}节</b><div class="${cls(a.delta)}">环比 ${signedNum(a.delta,2)}节</div></div></div><div class="analysis-block"><h3>结算结论</h3><ul class="analysis-list"><li><b>目标结果：</b>${num(t.qualified,0)} / ${num(t.assessed,0)} 名考核学员达标，实际达标率 ${pct(t.rate)}，${targetDelta>=0?'超过':'低于'}63%目标 ${pct(Math.abs(targetDelta))}。</li><li><b>增长质量：</b>较9月提升 ${signedPct(DATA.completionRate.last_month_delta)}，较2025年10月提升 ${signedPct(l.yoyOverallDelta)}；高课耗层环比 ${signedPct(d.highDelta)}，人均完课量环比 ${signedNum(a.delta,2)} 节。</li><li><b>小组表现：</b>${met}/6 个小组达到63%目标；${shortGroup(best.group)}最高 ${pct(best.rate)}，${shortGroup(weakest.group)}最低 ${pct(weakest.rate)}，两组相差 ${pct(best.rate-weakest.rate)}。</li><li><b>结构风险：</b>0课耗仍占 ${pct(d.zero)}，生命周期最弱为 ${l.weakest.col} ${pct(l.weakest.value)}。下月应继续压降未启动学员，并对成熟期低课耗学员建立单独唤醒池。</li></ul></div></div></section>`;
+  const month=Number(DATA.currentDate.slice(5,7)), priorMonth=Number(DATA.lastMonthDate.slice(5,7)), year=Number(DATA.currentDate.slice(0,4));
+  return `<section class="panel" id="settlementReview"><div class="panel-head"><div><div class="panel-title">${month}月课耗结算整体分析</div><div class="panel-sub">截至 ${DATA.currentDate} · 结算值 · 对比${priorMonth}月及${year-1}年${month}月</div></div></div><div class="panel-body"><div class="history-summary"><div class="history-summary-item"><span>实际完课达标率</span><b>${pct(t.rate)}</b><div class="${cls(targetDelta)}">较${pct(currentTarget(),0)}目标 ${signedPct(targetDelta)}</div></div><div class="history-summary-item"><span>环比${priorMonth}月</span><b class="${cls(DATA.completionRate.last_month_delta)}">${signedPct(DATA.completionRate.last_month_delta)}</b><div>${priorMonth}月 ${pct(DATA.completionRate.last_month)}</div></div><div class="history-summary-item"><span>高课耗层（>=12）</span><b>${pct(d.high)}</b><div class="${cls(d.highDelta)}">环比 ${signedPct(d.highDelta)}</div></div><div class="history-summary-item"><span>人均完课量</span><b>${num(a.current,2)}节</b><div class="${cls(a.delta)}">环比 ${signedNum(a.delta,2)}节</div></div></div><div class="analysis-block"><h3>结算结论</h3><ul class="analysis-list"><li><b>目标结果：</b>${num(t.qualified,0)} / ${num(t.assessed,0)} 名考核学员达标，实际达标率 ${pct(t.rate)}，${targetDelta>=0?'超过':'低于'}${pct(currentTarget(),0)}目标 ${pct(Math.abs(targetDelta))}。</li><li><b>增长质量：</b>较${priorMonth}月变化 ${signedPct(DATA.completionRate.last_month_delta)}，较${year-1}年${month}月提升 ${signedPct(l.yoyOverallDelta)}；高课耗层环比 ${signedPct(d.highDelta)}，人均完课量环比 ${signedNum(a.delta,2)} 节。</li><li><b>小组表现：</b>${met}/6 个小组达到${pct(currentTarget(),0)}目标；${shortGroup(best.group)}最高 ${pct(best.rate)}，${shortGroup(weakest.group)}最低 ${pct(weakest.rate)}，两组相差 ${pct(best.rate-weakest.rate)}。</li><li><b>结构风险：</b>0课耗仍占 ${pct(d.zero)}，生命周期最弱为 ${l.weakest.col} ${pct(l.weakest.value)}。下月应继续压降未启动学员，并对成熟期低课耗学员建立单独唤醒池。</li></ul></div></div></section>`;
 }
 function renderCurrentLifecycle(){
   const source=DATA.currentLifecycle || {rows:[]};
@@ -1399,14 +1431,14 @@ function renderHistoricalAnalysisLegacy(){
 }
 function renderHistoricalAnalysis(){
   const dist=latestDistributionSummary(), life=latestLifecycleSummary(), avg=latestAvgSummary();
-  return `<section class="panel" id="historyAnalysis"><div class="panel-head"><div><div class="panel-title">历史课耗结构与生命周期分析</div><div class="panel-sub">聚焦 ${monthLabel(dist.month)} 结算，对比 ${monthLabel(dist.prior)} 和 ${monthLabel(dist.yoyMonth)}</div></div></div><div class="panel-body">${renderHistoryInsights()}<section><div class="panel-title" style="font-size:16px;margin-bottom:4px">不同课耗区间占比</div><div class="panel-sub" style="margin-bottom:10px">${dist.month} 高课耗层 ${pct(dist.high)}，0课耗 ${pct(dist.zero)}；已补齐至最新结算月份</div>${renderDistributionChart()}</section><div style="height:14px"></div>${renderDistributionAnalysis()}<div style="height:18px"></div><section><div class="panel-title" style="font-size:16px;margin-bottom:4px">同期人均完课量</div><div class="panel-sub" style="margin-bottom:10px">${avg.month} 人均 ${num(avg.current,2)} 节，较 ${avg.prior} ${avg.delta>=0?'+':''}${num(avg.delta,2)} 节，较 ${avg.yoyMonth} ${avg.yoyDelta>=0?'+':''}${num(avg.yoyDelta,2)} 节</div><div class="table-wrap">${renderAvgCompletionChart()}</div></section><div style="height:14px"></div>${renderAvgCompletionAnalysis()}<div style="height:18px"></div><section><div class="panel-title" style="font-size:16px;margin-bottom:4px">不同生命周期课耗表现</div><div class="panel-sub" style="margin-bottom:10px">${life.month} 整体 ${pct(life.overall)}，最强 ${life.strongest.col} ${pct(life.strongest.value)}，最弱 ${life.weakest.col} ${pct(life.weakest.value)}</div>${renderLifecycleHeatmap()}</section><div style="height:14px"></div>${renderLifecycleAnalysis()}<div style="height:14px"></div>${renderLayerStrategies()}</div></section>`;
+  return `<section class="panel" id="historyAnalysis"><div class="panel-head"><div><div class="panel-title">历史课耗结构与生命周期分析</div><div class="panel-sub">聚焦 ${monthLabel(dist.month)} 结算，对比 ${monthLabel(dist.prior)} 和 ${monthLabel(dist.yoyMonth)}</div></div></div><div class="panel-body">${renderHistoryInsights()}<section><div class="panel-title" style="font-size:16px;margin-bottom:4px">不同课耗区间占比</div><div class="panel-sub" style="margin-bottom:10px">${dist.month} 高课耗层 ${pct(dist.high)}，0课耗 ${pct(dist.zero)}；已补齐至最新结算月份；历史样本范围与当前核心6组可能不同</div>${renderDistributionChart()}</section><div style="height:14px"></div>${renderDistributionAnalysis()}<div style="height:18px"></div><section><div class="panel-title" style="font-size:16px;margin-bottom:4px">同期人均完课量</div><div class="panel-sub" style="margin-bottom:10px">${avg.month} 人均 ${num(avg.current,2)} 节，较 ${avg.prior} ${avg.delta>=0?'+':''}${num(avg.delta,2)} 节，较 ${avg.yoyMonth} ${avg.yoyDelta>=0?'+':''}${num(avg.yoyDelta,2)} 节</div><div class="table-wrap">${renderAvgCompletionChart()}</div></section><div style="height:14px"></div>${renderAvgCompletionAnalysis()}<div style="height:18px"></div><section><div class="panel-title" style="font-size:16px;margin-bottom:4px">不同生命周期课耗表现</div><div class="panel-sub" style="margin-bottom:10px">${life.month} 整体 ${pct(life.overall)}，最强 ${life.strongest.col} ${pct(life.strongest.value)}，最弱 ${life.weakest.col} ${pct(life.weakest.value)}</div>${renderLifecycleHeatmap()}</section><div style="height:14px"></div>${renderLifecycleAnalysis()}<div style="height:14px"></div>${renderLayerStrategies()}</div></section>`;
 }
 function sortGroups(rows){
   return rows.slice().sort((a,b)=>{ const av=a[groupSort.key]??0, bv=b[groupSort.key]??0; return groupSort.dir==='asc'?av-bv:bv-av; });
 }
 function renderGroupTable(){
   const rows=sortGroups(groups()); const t=total();
-  const headers=DATA.isSettlement?['SS \u5c0f\u7ec4','\u7ed3\u7b97\u524d\u4e00\u65e5\u9884\u8ba1\u5b8c\u8bfe\u7387','\u7ed3\u7b97\u5b9e\u9645\u5b8c\u8bfe\u8fbe\u6807\u7387','\u7ed3\u7b97\u65e5\u63d0\u5347','\u8ddd\u76ee\u6807\u5dee\u503c','\u98ce\u9669\u5b66\u5458\u6570','\u98ce\u9669\u7b49\u7ea7','\u8fd0\u8425\u72b6\u6001','\u64cd\u4f5c']:['SS \u5c0f\u7ec4','\u6628\u65e5\u9884\u8ba1\u5b8c\u8bfe\u7387','\u5f53\u524d\u9884\u8ba1\u5b8c\u8bfe\u7387','\u65e5\u73af\u6bd4','\u8ddd\u76ee\u6807\u5dee\u503c','\u98ce\u9669\u5b66\u5458\u6570','\u98ce\u9669\u7b49\u7ea7','\u8fd0\u8425\u72b6\u6001','\u64cd\u4f5c'];
+  const headers=DATA.isSettlement?['SS \u5c0f\u7ec4','\u7ed3\u7b97\u524d\u4e00\u65e5\u9884\u8ba1\u5b8c\u8bfe\u7387','\u7ed3\u7b97\u5b9e\u9645\u5b8c\u8bfe\u8fbe\u6807\u7387','\u8f83\u524d\u65e5\u9884\u8ba1\u5dee\u503c','\u8ddd\u76ee\u6807\u5dee\u503c','\u98ce\u9669\u5b66\u5458\u6570','\u98ce\u9669\u7b49\u7ea7','\u8fd0\u8425\u72b6\u6001','\u64cd\u4f5c']:['SS \u5c0f\u7ec4','\u6628\u65e5\u9884\u8ba1\u5b8c\u8bfe\u7387','\u5f53\u524d\u9884\u8ba1\u5b8c\u8bfe\u7387','\u65e5\u73af\u6bd4','\u8ddd\u76ee\u6807\u5dee\u503c','\u98ce\u9669\u5b66\u5458\u6570','\u98ce\u9669\u7b49\u7ea7','\u8fd0\u8425\u72b6\u6001','\u64cd\u4f5c'];
   const body=rows.map(r=>{ const st=status(r), rk=riskLevel(r); const topPeople=DATA.personRows.filter(p=>p.group===r.group).slice(0,6); return `<tr data-group="${r.group}"><td><b>${r.group}</b></td><td class="muted">${pct(r.prior_rate)}</td><td><span class="value-strong">${pct(r.rate)}</span></td><td class="${cls(r.lift)}">${signedPct(r.lift)}</td><td>${signedPct(-r.gap_rate)}</td><td>${num(Math.max(r.gap_students,0),0)}</td><td><span class="tag ${rk[1]}">${rk[0]}</span></td><td><span class="tag ${st[1]}">${st[0]}</span></td><td><button class="btn row-toggle" data-group="${r.group}">\u5c55\u5f00</button></td></tr>${expandedGroup===r.group?`<tr class="detail-row"><td colspan="9"><div class="mini-people">${topPeople.map(p=>`<span>${p.ss} \u00b7 ${pct(p.rate)}</span>`).join('')}</div></td></tr>`:''}`; }).join('');
   const totalRow=`<tr class="total-row"><td>\u603b\u8ba1</td><td>${pct(t.prior_rate)}</td><td>${pct(t.rate)}</td><td class="${cls(t.lift)}">${signedPct(t.lift)}</td><td>${signedPct(-t.gap_rate)}</td><td>${num(Math.max(t.gap_students,0),0)}</td><td colspan="3">\u6838\u5fc3 6 \u4e2a SS \u5c0f\u7ec4\u6c47\u603b</td></tr>`;
   return `<section class="section-card" id="groupPanel"><div class="section-head"><div class="section-title-wrap"><div class="section-index">03</div><div><h2 class="section-title">\u5c0f\u7ec4\u6c47\u603b</h2><div class="section-sub">\u5f53\u6708\u8bfe\u8017\u8fdb\u5ea6 \u00b7 \u5c0f\u7ec4\u76ee\u6807\u5dee\u8ddd \u00b7 \u70b9\u51fb\u5c55\u5f00\u5173\u952e SS</div></div></div><div class="section-mark">TEAM SUMMARY</div></div><div class="table-wrap"><table><thead><tr>${headers.map((h,i)=>`<th data-sort="${['group','prior_rate','rate','lift','gap_rate','gap_students','rate','rate',''][i]}">${h}</th>`).join('')}</tr></thead><tbody>${body}${totalRow}</tbody></table></div></section>`;
@@ -1418,7 +1450,7 @@ function renderPersonTable(){
   const term=(document.getElementById('personSearch')?.value||'').toLowerCase(); if(term) rows=rows.filter(r=>String(r.ss).toLowerCase().includes(term));
   rows=rows.slice().sort((a,b)=>(b.rate??0)-(a.rate??0)).slice(0,80);
   const rateHeader=DATA.isSettlement?'\u5b9e\u9645\u5b8c\u8bfe\u8fbe\u6807\u7387':'\u5f53\u524d\u9884\u8ba1\u5b8c\u8bfe\u7387';
-  const liftHeader=DATA.isSettlement?'\u8f8310.30\u63d0\u5347':'\u65e5\u73af\u6bd4';
+  const liftHeader=DATA.isSettlement?`较${DATA.priorDate.slice(5)}预计差值`:'\u65e5\u73af\u6bd4';
   const subtitle=DATA.isSettlement?'\u6309\u5b9e\u9645\u5b8c\u8bfe\u8fbe\u6807\u7387\u6392\u5e8f \u00b7 \u805a\u7126 SS \u4e2a\u4eba\u7ed3\u7b97\u7ed3\u679c':'\u6309\u5f53\u524d\u9884\u8ba1\u5b8c\u8bfe\u7387\u6392\u5e8f \u00b7 \u805a\u7126 SS \u4e2a\u4eba\u5dee\u8ddd\u548c\u5f85\u8ddf\u8fdb\u5b66\u5458';
   return `<section class="section-card"><div class="section-head" id="filters"><div class="section-title-wrap"><div class="section-index">04</div><div><h2 class="section-title">\u4e2a\u4eba\u660e\u7ec6\u98ce\u9669\u8868</h2><div class="section-sub">${subtitle}</div></div></div><div class="section-actions"><button class="btn" id="exportPersonImage" title="\u5bfc\u51fa\u5f53\u524d\u7b5b\u9009\u7684\u4e2a\u4eba\u660e\u7ec6\u8868\u56fe\u7247"><span aria-hidden="true">\u21e9</span><span>\u5bfc\u51fa\u56fe\u7247</span></button><div class="section-mark">RISK DETAIL</div></div></div><div class="filter-row"><select id="groupFilter">${opts.map(o=>`<option value="${o}" ${o===current?'selected':''}>${o==='all'?'\u5168\u90e8\u5c0f\u7ec4':o}</option>`).join('')}</select><input id="personSearch" placeholder="\u641c\u7d22 SS" value="${term}"></div><div class="table-wrap"><table><thead><tr><th>TOP</th><th>SS \u5c0f\u7ec4</th><th>SS</th><th>\u8003\u6838\u5b66\u5458</th><th>${rateHeader}</th><th>${liftHeader}</th><th>\u8ddd\u76ee\u6807\u5dee\u503c</th><th>\u79bb\u8fbe\u6807\u76f8\u5dee\u5b66\u5458\u6570</th><th>\u72b6\u6001</th></tr></thead><tbody>${rows.map((r,i)=>{const st=status(r); return `<tr><td>${i+1}</td><td>${r.group}</td><td><b>${r.ss}</b></td><td>${num(r.assessed,0)}</td><td><span class="value-strong">${pct(r.rate)}</span></td><td class="${cls(r.lift)}">${signedPct(r.lift)}</td><td class="${cls(-r.gap_rate)}">${signedPct(-r.gap_rate)}</td><td>${num(Math.max(r.gap_students,0),0)}</td><td><span class="tag ${st[1]}">${st[0]}</span></td></tr>`;}).join('')}</tbody></table></div></section>`;
 }
@@ -1471,7 +1503,7 @@ function renderRecommendations(){
     );
   }
   const title=DATA.isSettlement?'\u4e0b\u6708\u8fd0\u8425\u5efa\u8bae':'\u4eca\u65e5\u8fd0\u8425\u5efa\u8bae';
-  const subtitle=DATA.isSettlement?'\u7ed3\u540810\u6708\u7ed3\u7b97\u7ed3\u679c\u548c\u5386\u53f2\u7ed3\u6784\u751f\u6210':'\u7ed3\u5408\u5f53\u65e5\u6570\u636e + \u5468\u62a5\u65b9\u5411\u52a8\u6001\u751f\u6210';
+  const subtitle=DATA.isSettlement?'\u7ed3\u5408\u672c\u6708\u7ed3\u7b97\u7ed3\u679c\u548c\u5386\u53f2\u7ed3\u6784\u751f\u6210':'\u7ed3\u5408\u5f53\u65e5\u6570\u636e + \u5468\u62a5\u65b9\u5411\u52a8\u6001\u751f\u6210';
   return `<section class="panel" id="recommendations"><div class="panel-head"><div><div class="panel-title">${title}</div><div class="panel-sub">${subtitle}</div></div></div><div class="panel-body"><div class="recommendations">${recs.slice(0,3).map(r=>`<div class="rec"><span class="tag ${r[0]==='P0'?'tag-risk':'tag-warn'} priority">${r[0]}</span><b>${r[1]}</b><span class="muted">${r[2]}</span><p class="footer-note">${r[3]}</p></div>`).join('')}</div></div></section>`;
 }
 function bindInteractions(){
@@ -1483,7 +1515,7 @@ function bindInteractions(){
   const exportBtn=document.getElementById('exportPersonImage'); if(exportBtn) exportBtn.onclick=exportPersonTableImage;
 }
 function renderMain(){
-  document.getElementById('content').innerHTML = renderHero()+renderKpis()+renderGroupTable()+renderPersonTable()+`<div style="height:16px"></div>`+renderAnalysis()+`<div style="height:16px"></div>`+renderRecommendations()+`<div style="height:16px"></div>`+renderSettlementReview()+`<div style="height:16px"></div>`+renderCurrentLifecycle()+`<div style="height:16px"></div>`+renderHistoricalAnalysis()+`<div class="footer-note">\u6570\u636e\u6e90\uff1a\u6838\u5fc3 6 \u4e2a SS \u5c0f\u7ec4\uff0c\u672c\u6b21\u6e90\u8868\u8003\u6838\u5b66\u5458 ${num(DATA.diagnostics.source_rows_assessed,0)} \u4eba\uff0c\u6838\u5fc3 6 \u7ec4 ${num(DATA.diagnostics.core_rows_assessed,0)} \u4eba\u3002</div>`;
+  document.getElementById('content').innerHTML = renderHero()+(DATA.isSettlement?`<div class="panel" style="margin:16px 0;padding:18px"><a href="november-course-review-2026.html">查看11月课耗复盘：目标结果、小组差距、未达标池与下月行动</a><p>月末仅按实际完课结算；与前一日预约口径的差值不等同于单日实际拉动。</p></div>`:'')+renderKpis()+renderGroupTable()+renderPersonTable()+`<div style="height:16px"></div>`+renderAnalysis()+`<div style="height:16px"></div>`+renderRecommendations()+`<div style="height:16px"></div>`+renderSettlementReview()+`<div style="height:16px"></div>`+renderCurrentLifecycle()+`<div style="height:16px"></div>`+renderHistoricalAnalysis()+`<div class="footer-note">\u6570\u636e\u6e90\uff1a\u6838\u5fc3 6 \u4e2a SS \u5c0f\u7ec4\uff0c\u672c\u6b21\u6e90\u8868\u8003\u6838\u5b66\u5458 ${num(DATA.diagnostics.source_rows_assessed,0)} \u4eba\uff0c\u6838\u5fc3 6 \u7ec4 ${num(DATA.diagnostics.core_rows_assessed,0)} \u4eba\u3002</div>`;
   bindInteractions();
 }
 renderShell(); renderMain();
@@ -1498,7 +1530,7 @@ renderShell(); renderMain();
 <script src="fixed-plan-import.js?v=20261105-teacher-distribution"></script>
 <script src="fixed-plan.js?v=20261105-teacher-distribution"></script>
 <script src="course-history-data.js?v=20260904-history2608b"></script>
-<script src="course-history.js?v=20260904-history2608b"></script>
+<script src="course-history.js?v=20261201-settlement"></script>
 <script src="core-overview-data.js?v=20260825"></script>
 <script src="core-overview.js?v=20260825"></script>
 </body>
@@ -1524,6 +1556,8 @@ renderShell(); renderMain();
     html = html.replace("RISK DETAIL", "COURSE DETAIL")
     html = html.replace(r"\u4e2a\u4eba\u660e\u7ec6\u98ce\u9669\u8868", r"\u8bfe\u8017\u4e2a\u4eba\u660e\u7ec6\u8868")
     if data.get("isSettlement"):
+        html = html.replace("上月同日", "上月结算")
+        html = html.replace(r"\u4e0a\u6708\u540c\u65e5", r"\u4e0a\u6708\u7ed3\u7b97")
         html = html.replace("预计完课率", "实际完课达标率")
         html = html.replace(r"\u9884\u8ba1\u5b8c\u8bfe\u7387", r"\u5b9e\u9645\u5b8c\u8bfe\u8fbe\u6807\u7387")
         html = html.replace("结算前一日实际完课达标率", "结算前一日预计完课率")
@@ -1616,6 +1650,11 @@ def main():
     diagnostics = latest_diagnostics or {"source_rows_assessed": 0, "core_rows_assessed": 0, "excluded_groups": {}}
     overall_metrics = latest_overall_metrics
     dashboard_data = build_dashboard_data(history, diagnostics, report_date)
+    if diagnostics.get('is_settlement'):
+        settlement_path = Path(__file__).with_name('course-settlements.json')
+        settlements = json.loads(settlement_path.read_text(encoding='utf-8')) if settlement_path.exists() else {}
+        settlements[dashboard_data['currentDate']] = {'diagnostics': diagnostics, 'total': dashboard_data['groupRows'][-1]}
+        settlement_path.write_text(json.dumps(settlements, ensure_ascii=False, indent=2), encoding='utf-8')
     render_html(dashboard_data, args.output)
 
     print(json.dumps({
