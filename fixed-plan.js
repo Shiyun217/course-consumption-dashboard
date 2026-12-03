@@ -85,6 +85,8 @@
   function renderLatest() {
     if (!latestData) return renderEmpty('M0-1固定计划绑定-最新');
     const cohortMonths = latestData.period.replace(/(\d+月) \+ (\d+月)新生/, '$1和$2');
+    const currentMonth = Number(new Intl.DateTimeFormat('en', { timeZone: 'Asia/Shanghai', month: 'numeric' }).format(new Date()));
+    const requiredCohort = `${currentMonth === 1 ? 12 : currentMonth - 1}月和${currentMonth}月`;
     const metrics = Object.fromEntries(latestData.metrics.map(item => [item.key, item]));
     const portTotals = latestData.totals.slice().sort((a,b) => b.gap_students-a.gap_students);
     const reachedPorts = portTotals.filter(row => row.rate >= row.target).map(row => row.port);
@@ -96,6 +98,7 @@
     const nearestText = pendingPorts.length ? `${pendingPorts[0].port}距离目标最近` : '三端口均已达标';
     const largestGapText = portTotals[0].gap_students > 0 ? `${portTotals[0].port}端口补齐人数最多（${num(portTotals[0].gap_students)}人）` : '三端口均无补齐缺口';
     return `${navMarkup()}<section class="fp-latest-hero"><div><div class="kicker">LATEST FIXED PLAN PULSE</div><h1>M0-1固定计划绑定-最新</h1><p>聚焦当前整体进度、三端口目标差距与14个固定小组的补齐优先级</p></div><div class="fp-latest-hero-side"><div class="fp-latest-date"><span>数据更新</span><b>${latestData.source_as_of}</b><small>${latestData.period}</small></div><div class="fp-latest-hero-actions"><button class="fp-import-primary" id="openFixedImport" type="button"><span aria-hidden="true">↑</span> 更新数据</button><button class="fp-import-secondary" id="downloadFixedResult" type="button"><span aria-hidden="true">↓</span> 下载统计结果</button></div></div></section>
+      <div class="fp-latest-source-note"><b>本月新生范围：</b>首单日期在${requiredCohort}的学员。${cohortMonths !== requiredCohort ? `当前已发布数据仍为${cohortMonths}（截至${latestData.source_as_of}），请通过“更新数据”上传本月源表后重算；以下数值为原快照，不代表本月新生表现。` : '整体、三端及小组均按此范围统计。'}</div>
       <section class="fp-latest-overview" aria-label="核心固定计划指标">${latestData.metrics.map(latestKpiCard).join('')}</section>
       <div class="fp-latest-source-note"><b>2026年12月目标：</b>整体去重覆盖率66%；CC 32%、SS 34%、LP 19%。沿用原三方目标30% / 32% / 17%的责任结构，按66% ÷ 62%同比例上调，并向上取整至整数百分点。端口间可能重复覆盖同一学员，三端目标不直接相加；整体达成仍以去重覆盖率66%为准。</div>
       <div class="fp-latest-source-note"><b>统计口径：</b>仅统计首单日期在${cohortMonths}的学员；端口及小组内同一学员仅计1人。整体与 CC / SS / LP 均已按 ${latestData.source_as_of} 明细口径更新；对比值为 ${latestData.comparison_as_of || '上一快照'} 按相同新生范围重算结果。上月同期因当前数据源未提供历史快照，暂不展示差值。</div>
