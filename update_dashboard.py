@@ -642,6 +642,8 @@ def stage_targets_for_date(date_text):
     current = datetime.strptime(date_text, "%Y-%m-%d").date() if isinstance(date_text, str) else date_text
     if current.year == 2026 and current.month == 11:
         return NOVEMBER_2026_TARGETS
+    if current.year == 2026 and current.month == 12:
+        return [{"day":7,"target":.16},{"day":14,"target":.38},{"day":21,"target":.50},{"day":31,"target":.64}]
     return STAGE_TARGETS
 
 
@@ -661,9 +663,9 @@ def stage_target_label(date_text):
     targets = stage_targets_for_date(current)
     for index, milestone in enumerate(targets):
         if current.day <= milestone["day"]:
-            if current.year == 2026 and current.month == 11:
+            if current.year == 2026 and current.month in (11,12):
                 start_day = 1 if index == 0 else targets[index - 1]["day"] + 1
-                return f"11月{['一','二','三','四'][index]}阶段（11.{start_day}-11.{milestone['day']}）目标 {milestone['target'] * 100:.0f}%"
+                return f"{current.month}月{['一','二','三','四'][index]}阶段（{current.month}.{start_day}-{current.month}.{milestone['day']}）目标 {milestone['target'] * 100:.0f}%"
             return f"{milestone['day']}号阶段目标 {milestone['target'] * 100:.0f}%"
     milestone = targets[-1]
     return f"{milestone['day']}号阶段目标 {milestone['target'] * 100:.0f}%"
