@@ -1529,8 +1529,8 @@ renderShell(); renderMain();
 <script src="fixed-plan-ticket-data.js?v=20260813"></script>
 <script src="vendor/xlsx.full.min.js?v=0.20.3"></script>
 <script src="fixed-plan-sync-config.js?v=20260909-import-fix"></script>
-<script src="fixed-plan-import.js?v=20261105-teacher-distribution"></script>
-<script src="fixed-plan.js?v=20261105-teacher-distribution"></script>
+<script src="fixed-plan-import.js?v=20261203-target66"></script>
+<script src="fixed-plan.js?v=20261203-target66"></script>
 <script src="course-history-data.js?v=20260904-history2608b"></script>
 <script src="course-history.js?v=20261201-settlement"></script>
 <script src="core-overview-data.js?v=20260825"></script>
