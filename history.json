@@ -5669,6 +5669,48 @@
       "assessed": 2643,
       "qualified": 483,
       "rate": 0.182747
+    },
+    {
+      "date": "2026-12-09",
+      "group": "BJ-JWSS01小组",
+      "assessed": 2866,
+      "qualified": 783,
+      "rate": 0.273203
+    },
+    {
+      "date": "2026-12-09",
+      "group": "BJ-JWSS02小组",
+      "assessed": 2989,
+      "qualified": 702,
+      "rate": 0.234861
+    },
+    {
+      "date": "2026-12-09",
+      "group": "BJ-JWSS04小组",
+      "assessed": 3058,
+      "qualified": 680,
+      "rate": 0.222368
+    },
+    {
+      "date": "2026-12-09",
+      "group": "BJ-JWSS07小组",
+      "assessed": 2667,
+      "qualified": 580,
+      "rate": 0.217473
+    },
+    {
+      "date": "2026-12-09",
+      "group": "GZ-SS01小组",
+      "assessed": 3374,
+      "qualified": 732,
+      "rate": 0.216953
+    },
+    {
+      "date": "2026-12-09",
+      "group": "GZ-SS04小组",
+      "assessed": 2603,
+      "qualified": 553,
+      "rate": 0.212447
     }
   ],
   "people": [
@@ -72983,6 +73025,462 @@
       "group": "GZ-SS04小组",
       "ss": "51zengqing001",
       "rate": 0.176056
+    },
+    {
+      "date": "2026-12-09",
+      "assessed": 1,
+      "qualified": 0,
+      "group": "BJ-JWSS01小组",
+      "ss": "51fanxingrou",
+      "rate": 0.0
+    },
+    {
+      "date": "2026-12-09",
+      "assessed": 232,
+      "qualified": 63,
+      "group": "BJ-JWSS01小组",
+      "ss": "51hezhenqin001",
+      "rate": 0.271552
+    },
+    {
+      "date": "2026-12-09",
+      "assessed": 191,
+      "qualified": 52,
+      "group": "BJ-JWSS01小组",
+      "ss": "51houxueting002",
+      "rate": 0.272251
+    },
+    {
+      "date": "2026-12-09",
+      "assessed": 249,
+      "qualified": 67,
+      "group": "BJ-JWSS01小组",
+      "ss": "51jiangyu001",
+      "rate": 0.269076
+    },
+    {
+      "date": "2026-12-09",
+      "assessed": 226,
+      "qualified": 57,
+      "group": "BJ-JWSS01小组",
+      "ss": "51liuziqi001",
+      "rate": 0.252212
+    },
+    {
+      "date": "2026-12-09",
+      "assessed": 214,
+      "qualified": 48,
+      "group": "BJ-JWSS01小组",
+      "ss": "51lixiang004",
+      "rate": 0.224299
+    },
+    {
+      "date": "2026-12-09",
+      "assessed": 467,
+      "qualified": 112,
+      "group": "BJ-JWSS01小组",
+      "ss": "51wangzhao",
+      "rate": 0.239829
+    },
+    {
+      "date": "2026-12-09",
+      "assessed": 443,
+      "qualified": 150,
+      "group": "BJ-JWSS01小组",
+      "ss": "51zhaoziao",
+      "rate": 0.3386
+    },
+    {
+      "date": "2026-12-09",
+      "assessed": 139,
+      "qualified": 45,
+      "group": "BJ-JWSS01小组",
+      "ss": "51zhengboqian001",
+      "rate": 0.323741
+    },
+    {
+      "date": "2026-12-09",
+      "assessed": 197,
+      "qualified": 47,
+      "group": "BJ-JWSS01小组",
+      "ss": "51zhouwenyi001",
+      "rate": 0.238579
+    },
+    {
+      "date": "2026-12-09",
+      "assessed": 507,
+      "qualified": 142,
+      "group": "BJ-JWSS01小组",
+      "ss": "zhoubianli",
+      "rate": 0.280079
+    },
+    {
+      "date": "2026-12-09",
+      "assessed": 279,
+      "qualified": 53,
+      "group": "BJ-JWSS02小组",
+      "ss": "51lipengfei07",
+      "rate": 0.189964
+    },
+    {
+      "date": "2026-12-09",
+      "assessed": 151,
+      "qualified": 30,
+      "group": "BJ-JWSS02小组",
+      "ss": "51litiantian001",
+      "rate": 0.198675
+    },
+    {
+      "date": "2026-12-09",
+      "assessed": 307,
+      "qualified": 88,
+      "group": "BJ-JWSS02小组",
+      "ss": "51sunmingjun",
+      "rate": 0.286645
+    },
+    {
+      "date": "2026-12-09",
+      "assessed": 308,
+      "qualified": 72,
+      "group": "BJ-JWSS02小组",
+      "ss": "51wangdengcheng001",
+      "rate": 0.233766
+    },
+    {
+      "date": "2026-12-09",
+      "assessed": 174,
+      "qualified": 39,
+      "group": "BJ-JWSS02小组",
+      "ss": "51wanghaihua001",
+      "rate": 0.224138
+    },
+    {
+      "date": "2026-12-09",
+      "assessed": 295,
+      "qualified": 67,
+      "group": "BJ-JWSS02小组",
+      "ss": "51wanglinshu",
+      "rate": 0.227119
+    },
+    {
+      "date": "2026-12-09",
+      "assessed": 290,
+      "qualified": 79,
+      "group": "BJ-JWSS02小组",
+      "ss": "51yuanzhimin001",
+      "rate": 0.272414
+    },
+    {
+      "date": "2026-12-09",
+      "assessed": 426,
+      "qualified": 89,
+      "group": "BJ-JWSS02小组",
+      "ss": "51zhangyaru03",
+      "rate": 0.20892
+    },
+    {
+      "date": "2026-12-09",
+      "assessed": 299,
+      "qualified": 80,
+      "group": "BJ-JWSS02小组",
+      "ss": "51zhaowei001",
+      "rate": 0.267559
+    },
+    {
+      "date": "2026-12-09",
+      "assessed": 460,
+      "qualified": 105,
+      "group": "BJ-JWSS02小组",
+      "ss": "duanguozhong",
+      "rate": 0.228261
+    },
+    {
+      "date": "2026-12-09",
+      "assessed": 306,
+      "qualified": 67,
+      "group": "BJ-JWSS04小组",
+      "ss": "51fengweijia",
+      "rate": 0.218954
+    },
+    {
+      "date": "2026-12-09",
+      "assessed": 335,
+      "qualified": 83,
+      "group": "BJ-JWSS04小组",
+      "ss": "51panshengna001",
+      "rate": 0.247761
+    },
+    {
+      "date": "2026-12-09",
+      "assessed": 369,
+      "qualified": 76,
+      "group": "BJ-JWSS04小组",
+      "ss": "51songyumeng",
+      "rate": 0.205962
+    },
+    {
+      "date": "2026-12-09",
+      "assessed": 298,
+      "qualified": 71,
+      "group": "BJ-JWSS04小组",
+      "ss": "51sunjingjing001",
+      "rate": 0.238255
+    },
+    {
+      "date": "2026-12-09",
+      "assessed": 246,
+      "qualified": 56,
+      "group": "BJ-JWSS04小组",
+      "ss": "51yanghaoran001",
+      "rate": 0.227642
+    },
+    {
+      "date": "2026-12-09",
+      "assessed": 375,
+      "qualified": 105,
+      "group": "BJ-JWSS04小组",
+      "ss": "51yanglin07",
+      "rate": 0.28
+    },
+    {
+      "date": "2026-12-09",
+      "assessed": 215,
+      "qualified": 56,
+      "group": "BJ-JWSS04小组",
+      "ss": "51yangningge001",
+      "rate": 0.260465
+    },
+    {
+      "date": "2026-12-09",
+      "assessed": 300,
+      "qualified": 43,
+      "group": "BJ-JWSS04小组",
+      "ss": "51zhangyanchao001",
+      "rate": 0.143333
+    },
+    {
+      "date": "2026-12-09",
+      "assessed": 359,
+      "qualified": 73,
+      "group": "BJ-JWSS04小组",
+      "ss": "chenwenjian",
+      "rate": 0.203343
+    },
+    {
+      "date": "2026-12-09",
+      "assessed": 255,
+      "qualified": 50,
+      "group": "BJ-JWSS04小组",
+      "ss": "guoxiaopeng",
+      "rate": 0.196078
+    },
+    {
+      "date": "2026-12-09",
+      "assessed": 313,
+      "qualified": 65,
+      "group": "BJ-JWSS07小组",
+      "ss": "51fengjingya001",
+      "rate": 0.207668
+    },
+    {
+      "date": "2026-12-09",
+      "assessed": 322,
+      "qualified": 60,
+      "group": "BJ-JWSS07小组",
+      "ss": "51hangaofei",
+      "rate": 0.186335
+    },
+    {
+      "date": "2026-12-09",
+      "assessed": 210,
+      "qualified": 46,
+      "group": "BJ-JWSS07小组",
+      "ss": "51qihuan001",
+      "rate": 0.219048
+    },
+    {
+      "date": "2026-12-09",
+      "assessed": 313,
+      "qualified": 55,
+      "group": "BJ-JWSS07小组",
+      "ss": "51sunshiwei001",
+      "rate": 0.175719
+    },
+    {
+      "date": "2026-12-09",
+      "assessed": 359,
+      "qualified": 82,
+      "group": "BJ-JWSS07小组",
+      "ss": "51weixinying01",
+      "rate": 0.228412
+    },
+    {
+      "date": "2026-12-09",
+      "assessed": 286,
+      "qualified": 86,
+      "group": "BJ-JWSS07小组",
+      "ss": "51xujing002",
+      "rate": 0.300699
+    },
+    {
+      "date": "2026-12-09",
+      "assessed": 427,
+      "qualified": 106,
+      "group": "BJ-JWSS07小组",
+      "ss": "51yuanfei",
+      "rate": 0.248244
+    },
+    {
+      "date": "2026-12-09",
+      "assessed": 437,
+      "qualified": 80,
+      "group": "BJ-JWSS07小组",
+      "ss": "yangyuna01",
+      "rate": 0.183066
+    },
+    {
+      "date": "2026-12-09",
+      "assessed": 151,
+      "qualified": 12,
+      "group": "GZ-SS01小组",
+      "ss": "51chenjinding001",
+      "rate": 0.07947
+    },
+    {
+      "date": "2026-12-09",
+      "assessed": 325,
+      "qualified": 61,
+      "group": "GZ-SS01小组",
+      "ss": "51huangzijun001",
+      "rate": 0.187692
+    },
+    {
+      "date": "2026-12-09",
+      "assessed": 402,
+      "qualified": 99,
+      "group": "GZ-SS01小组",
+      "ss": "51linxiazhu001",
+      "rate": 0.246269
+    },
+    {
+      "date": "2026-12-09",
+      "assessed": 484,
+      "qualified": 130,
+      "group": "GZ-SS01小组",
+      "ss": "51linxiyuan",
+      "rate": 0.268595
+    },
+    {
+      "date": "2026-12-09",
+      "assessed": 321,
+      "qualified": 61,
+      "group": "GZ-SS01小组",
+      "ss": "51pengwaner001",
+      "rate": 0.190031
+    },
+    {
+      "date": "2026-12-09",
+      "assessed": 425,
+      "qualified": 91,
+      "group": "GZ-SS01小组",
+      "ss": "51zengqing",
+      "rate": 0.214118
+    },
+    {
+      "date": "2026-12-09",
+      "assessed": 423,
+      "qualified": 105,
+      "group": "GZ-SS01小组",
+      "ss": "51zhangzuhui001",
+      "rate": 0.248227
+    },
+    {
+      "date": "2026-12-09",
+      "assessed": 80,
+      "qualified": 18,
+      "group": "GZ-SS01小组",
+      "ss": "51zhonghuiming001",
+      "rate": 0.225
+    },
+    {
+      "date": "2026-12-09",
+      "assessed": 455,
+      "qualified": 110,
+      "group": "GZ-SS01小组",
+      "ss": "51zhongling01",
+      "rate": 0.241758
+    },
+    {
+      "date": "2026-12-09",
+      "assessed": 308,
+      "qualified": 45,
+      "group": "GZ-SS01小组",
+      "ss": "51zhoushimei001",
+      "rate": 0.146104
+    },
+    {
+      "date": "2026-12-09",
+      "assessed": 390,
+      "qualified": 88,
+      "group": "GZ-SS04小组",
+      "ss": "51baoshengcheng",
+      "rate": 0.225641
+    },
+    {
+      "date": "2026-12-09",
+      "assessed": 416,
+      "qualified": 93,
+      "group": "GZ-SS04小组",
+      "ss": "51chenhongling001",
+      "rate": 0.223558
+    },
+    {
+      "date": "2026-12-09",
+      "assessed": 342,
+      "qualified": 63,
+      "group": "GZ-SS04小组",
+      "ss": "51hejiajun001",
+      "rate": 0.184211
+    },
+    {
+      "date": "2026-12-09",
+      "assessed": 377,
+      "qualified": 76,
+      "group": "GZ-SS04小组",
+      "ss": "51lijiahui002",
+      "rate": 0.201592
+    },
+    {
+      "date": "2026-12-09",
+      "assessed": 455,
+      "qualified": 108,
+      "group": "GZ-SS04小组",
+      "ss": "51xujinghan001",
+      "rate": 0.237363
+    },
+    {
+      "date": "2026-12-09",
+      "assessed": 356,
+      "qualified": 75,
+      "group": "GZ-SS04小组",
+      "ss": "51yehaitao001",
+      "rate": 0.210674
+    },
+    {
+      "date": "2026-12-09",
+      "assessed": 130,
+      "qualified": 19,
+      "group": "GZ-SS04小组",
+      "ss": "51yujingchi001",
+      "rate": 0.146154
+    },
+    {
+      "date": "2026-12-09",
+      "assessed": 137,
+      "qualified": 31,
+      "group": "GZ-SS04小组",
+      "ss": "51zengqing001",
+      "rate": 0.226277
     }
   ],
   "overall": [
@@ -74622,6 +75120,15 @@
       "good_student_rate": 0.00079,
       "zero_consumption_ratio": 0.164138,
       "zero_consumption_count": 2910
+    },
+    {
+      "date": "2026-12-09",
+      "completion_rate": 0.22953807598109016,
+      "avg_consumption": 3.4682,
+      "process_high_ratio": 0.476334,
+      "good_student_rate": 0.001595,
+      "zero_consumption_ratio": 0.148203,
+      "zero_consumption_count": 2602
     }
   ]
 }
