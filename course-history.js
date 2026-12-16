@@ -3,7 +3,8 @@
   const dailyRender = window.renderMain;
   if (!history || typeof dailyRender !== 'function') return;
 
-  let project = location.hash === '#lifecycleAnalysis' ? 'history' : 'daily';
+  const lifecycleHash = ['#lifecycleAnalysis', '#lifecycleCourseVolume'].includes(location.hash) ? location.hash : '';
+  let project = lifecycleHash ? 'history' : 'daily';
   let lifecycleMetric = 'high_rate';
   const distColors = ['#168a5b', '#5fba7d', '#d8c85c', '#efb256', '#e78155', '#c94f4f'];
   const distLabels = ['15节及以上', '12-14节', '10-11节', '8-9节', '1-7节', '0节'];
@@ -49,9 +50,9 @@
     const ai = document.getElementById('aiBtn');
     const scope = document.getElementById('scopeBtn');
     const importButton = document.getElementById('importBtn');
-    if (filter) filter.onclick = () => document.getElementById('lifecycleAnalysis')?.scrollIntoView({ behavior: 'smooth' });
+    if (filter) filter.onclick = () => (document.getElementById('lifecycleCourseVolume') || document.getElementById('lifecycleAnalysis'))?.scrollIntoView({ behavior: 'smooth' });
     if (ai) ai.onclick = () => document.getElementById('historyActions')?.scrollIntoView({ behavior: 'smooth' });
-    if (scope) scope.onclick = () => alert('生命周期口径：M0为首单当月，M1为首单次月，M12+汇总M13起各月。各阶段同比配对相同首单月份，按有效观察人数计算。');
+    if (scope) scope.onclick = () => alert('生命周期口径：M1为首单次月，M12+为首单后第13个月起。人均课量按相同上课月份比较，使用总完课量除以学员月数。首单批次热力图按首单月份对比。');
     if (importButton) importButton.onclick = () => alert('数据源：既有付费明细、历史完课汇总、港澳月末结算明细及最新学员快照。');
   }
 
@@ -214,6 +215,76 @@
     </details>`;
   }
 
+  function lifecycleCourseVolumePanel() {
+    if (!lifecycle?.monthlyCourseVolume) return '';
+    const ages = lifecycleAges.slice(1);
+    const monthly = Object.entries(lifecycle.monthlyCourseVolume);
+    const year26 = monthly.filter(([month]) => month.startsWith('2026-'));
+    const year25 = monthly.filter(([month]) => month.startsWith('2025-'));
+    const comparableMonths = new Set(year26.map(([month]) => month.slice(5)));
+    const year25SamePeriod = year25.filter(([month]) => comparableMonths.has(month.slice(5)));
+    const period = `1–${comparableMonths.size}月`;
+    const rollup = (rows, age) => rows.reduce(([lessons, students], [, stages]) => {
+      const [monthlyLessons, monthlyStudents] = stages[age] || [0, 0];
+      return [lessons + monthlyLessons, students + monthlyStudents];
+    }, [0, 0]);
+    const mean = ([lessons, count]) => count ? lessons / count : null;
+    const format = value => value == null ? '—' : numH(value);
+    const delta = value => value == null ? '—' : `${value > 0 ? '+' : ''}${numH(value)}`;
+    const countCell = ([lessons, count]) => count
+      ? `<td title="${lifecycleCount(lessons)} 节 ÷ ${lifecycleCount(count)}"><b>${format(lessons / count)}</b><small>n=${lifecycleCount(count)}</small></td>`
+      : '<td class="is-missing">—</td>';
+    const stageHeaders = ages.map(age => `<th scope="col">${lifecycleStage(age)}</th>`).join('');
+    const comparison = ages.map(age => {
+      const y25 = rollup(year25SamePeriod, age);
+      const y26 = rollup(year26, age);
+      return { age, y25, y26, diff: y25[1] && y26[1] ? mean(y26) - mean(y25) : null };
+    });
+    const biggestChange = comparison.filter(row => row.diff != null)
+      .reduce((max, row) => !max || Math.abs(row.diff) > Math.abs(max.diff) ? row : max, null);
+    const highlight = (row, label) => row?.diff != null
+      ? `<article><span>${label}</span><b>${format(mean(row.y25))} → ${format(mean(row.y26))} 节</b><p>同比 ${delta(row.diff)} 节</p></article>`
+      : '';
+    const higher = comparison.filter(row => row.diff > 0).length;
+    const comparable = comparison.filter(row => row.diff != null).length;
+    const earlyGrowth = comparison.slice(0, -1).every(row => row.diff > 0) && comparison.at(-1).diff < 0;
+    const monthTable = (year, rows) => `<div class="lifecycle-wrap" tabindex="0"><table class="lifecycle-table" aria-label="${year}年月度人均完课量">
+      <thead><tr><th scope="col">上课月份</th>${stageHeaders}</tr></thead>
+      <tbody>${rows.map(([month, stages]) => `<tr><td>${month}</td>${ages.map(age => countCell(stages[age] || [0, 0])).join('')}</tr>`).join('')}
+      <tr class="lifecycle-average-row"><td>${year}汇总</td>${ages.map(age => countCell(rollup(rows, age))).join('')}</tr></tbody>
+    </table></div>`;
+
+    return `<section class="panel history-section lifecycle-course-volume" id="lifecycleCourseVolume">
+      <div class="panel-head"><div><div class="panel-title">人均完课量 · 2025 vs 2026</div>
+        <div class="panel-sub">按上课月份比较 M1–M12+ · 月度结算更新至 ${lifecycle.through}</div></div></div>
+      <div class="panel-body">
+        <p class="lifecycle-intro">每月先按「上课月 − 首单月」确定阶段，再用该阶段总完课节数 ÷ 学员数。比如 2025 年 1 月的 M1，统计的是 2024 年 12 月首单学员在 2025 年 1 月的完课量。</p>
+        <h3>${period}同期结论</h3>
+        <p class="lifecycle-note">${earlyGrowth ? '2026 年 <strong>M1–M12 人均完课量全部上升</strong>，M12+ 小幅下降。' : `2026 年在 ${comparable} 个可比较阶段中，有 <strong>${higher} 个</strong>阶段的人均完课量高于 2025 年。`}</p>
+        <div class="lifecycle-average-insights">
+          ${highlight(comparison[0], 'M1 · 首单次月')}
+          ${biggestChange && biggestChange.age > 1 && biggestChange.age < 13 ? highlight(biggestChange, `${lifecycleStage(biggestChange.age)} · 同比变化最大`) : ''}
+          ${highlight(comparison.at(-1), 'M12+ · 首单后第 13 个月起')}
+        </div>
+        <div class="lifecycle-wrap" tabindex="0"><table class="lifecycle-table" aria-label="${period}同期人均完课量">
+          <thead><tr><th scope="col">同期 · 节</th>${stageHeaders}</tr></thead>
+          <tbody>
+            <tr class="lifecycle-average-row"><td>2025 年</td>${comparison.map(row => countCell(row.y25)).join('')}</tr>
+            <tr class="lifecycle-average-row"><td>2026 年</td>${comparison.map(row => countCell(row.y26)).join('')}</tr>
+            <tr class="lifecycle-delta-row"><td>同比差值</td>${comparison.map(({ diff }) => `<td class="${diff == null ? 'is-missing' : diff > 0 ? 'is-up' : diff < 0 ? 'is-down' : ''}"><b>${delta(diff)}</b></td>`).join('')}</tr>
+          </tbody>
+        </table></div>
+        <p class="lifecycle-note">同期人均 = 各月总完课节数之和 ÷ 各月学员数之和。n 为学员月数，同一学员跨月按各月各计一次，0 完课学员计入分母。M12+ 汇总月差 ≥13 的学员，包含 2025 年前已首单的学员。</p>
+        <details class="lifecycle-snapshot">
+          <summary>查看两年逐月人均课量和样本量</summary>
+          <h3>2025 年 1–12 月</h3>${monthTable(2025, year25)}
+          <h3>2026 年 ${period}</h3>${monthTable(2026, year26)}
+        </details>
+        <p class="lifecycle-note">数据覆盖逐月课耗明细中的学员。学员 ID 缺失、首单时间无法识别或完课量为空的记录不计入。2025 年 7 月补入了原始月末明细中的有效记录。2026 年 8 月起使用港澳月末明细。12 月过程快照见下方首单批次分析。</p>
+      </div>
+    </section>`;
+  }
+
   function lifecyclePanel() {
     if (!lifecycle) return '';
     const metric = lifecycleMetric;
@@ -359,6 +430,7 @@
     const packageLift = c.low_package_share_2026_same_period - c.low_package_share_2025_jan_aug;
     const content = document.getElementById('content');
     content.innerHTML = `${projectTabs()}
+      ${lifecycleCourseVolumePanel()}
       ${lifecyclePanel()}
       ${DATA.isSettlement ? renderSettlementReview() + renderCurrentLifecycle() : ''}
       ${renderHistoricalAnalysis()}
@@ -394,5 +466,5 @@
 
   window.renderMain = renderCourseMain;
   renderCourseMain();
-  if (location.hash === '#lifecycleAnalysis') requestAnimationFrame(() => document.getElementById('lifecycleAnalysis')?.scrollIntoView());
+  if (lifecycleHash) requestAnimationFrame(() => document.getElementById(lifecycleHash.slice(1))?.scrollIntoView());
 })();

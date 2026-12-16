@@ -189,3 +189,15 @@
 @media (max-width: 680px) {
   #lifecycleAnalysis .panel-head { flex-direction: column; align-items: flex-start; gap: 10px; }
 }
+
+#lifecycleCourseVolume { scroll-margin-top: 75px; }
+.lifecycle-course-volume h3 { margin: 14px 0 8px; font-size: 15px; }
+.lifecycle-course-volume .lifecycle-average-insights { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.lifecycle-course-volume .lifecycle-table { width: 100%; min-width: 1020px; table-layout: fixed; }
+.lifecycle-course-volume .lifecycle-table td small { display: block; color: var(--muted); font-size: 10px; }
+.lifecycle-course-volume .lifecycle-table th:first-child,
+.lifecycle-course-volume .lifecycle-table td:first-child { width: 95px; }
+
+@media (max-width: 680px) {
+  .lifecycle-course-volume .lifecycle-average-insights { grid-template-columns: 1fr; }
+}
