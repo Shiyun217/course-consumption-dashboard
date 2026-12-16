@@ -98,11 +98,6 @@
 .heat-legend i { display: block; width: 48px; height: 8px; border-radius: 2px; }
 .heat-legend i:first-of-type { background: linear-gradient(90deg, #efaba4, #f4d376); }
 .heat-legend i:last-of-type { background: linear-gradient(90deg, #f4d376, #65b98f); }
-.lifecycle-analysis-grid { margin-top: 14px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-.lifecycle-analysis-grid article { padding: 13px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface-2); }
-.lifecycle-analysis-grid span { color: var(--brand-2); font-size: 11px; font-weight: 800; }
-.lifecycle-analysis-grid b { display: block; margin: 7px 0 5px; font-size: 15px; }
-.lifecycle-analysis-grid p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.65; }
 .lifecycle-average-insights { margin-bottom: 14px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; }
 .lifecycle-average-insights article { padding: 13px; border-left: 3px solid var(--brand-2); background: var(--surface-2); }
 .lifecycle-average-insights span { color: var(--brand-2); font-size: 11px; font-weight: 800; }
@@ -158,7 +153,6 @@
   .history-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .history-grid-2 { grid-template-columns: 1fr; }
   .driver-grid { grid-template-columns: 1fr; }
-  .lifecycle-analysis-grid { grid-template-columns: 1fr; }
   .lifecycle-average-insights { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .lifecycle-stage-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
@@ -173,4 +167,25 @@
   .period-compare-grid article:last-child { border-bottom: 0; }
   .lifecycle-average-insights { grid-template-columns: 1fr; }
   .lifecycle-stage-grid { grid-template-columns: 1fr; }
+}
+
+#lifecycleAnalysis { scroll-margin-top: 75px; }
+#lifecycleAnalysis h3 { margin: 16px 0 8px; font-size: 15px; }
+#lifecycleAnalysis .history-metric-switch { flex-shrink: 0; }
+#lifecycleAnalysis .lifecycle-table { width: 100%; }
+#lifecycleAnalysis .lifecycle-table th:first-child,
+#lifecycleAnalysis .lifecycle-table td:first-child { min-width: 88px; }
+.lifecycle-intro { margin: 0 0 12px; font-size: 13px; line-height: 1.6; color: var(--muted); }
+.lifecycle-delta-row td { background: #eef2f7; white-space: nowrap; }
+.lifecycle-delta-row td.is-up { background: #dff3e9; color: #156447; }
+.lifecycle-delta-row td.is-down { background: #fae5e1; color: #8f3028; }
+.lifecycle-delta-row small { display: block; font-size: 10px; margin-top: 3px; }
+.lifecycle-year-start td { border-top: 3px solid #b9c8d9; }
+.lifecycle-snapshot { margin-top: 16px; padding: 10px 12px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 6px; }
+.lifecycle-snapshot summary { font-size: 13px; font-weight: 700; cursor: pointer; }
+.lifecycle-snapshot .lifecycle-wrap { margin-top: 10px; }
+.lifecycle-cohort-size { display: block; color: var(--muted); font-size: 10px; font-weight: 600; }
+
+@media (max-width: 680px) {
+  #lifecycleAnalysis .panel-head { flex-direction: column; align-items: flex-start; gap: 10px; }
 }

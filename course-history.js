@@ -3,7 +3,7 @@
   const dailyRender = window.renderMain;
   if (!history || typeof dailyRender !== 'function') return;
 
-  let project = 'daily';
+  let project = location.hash === '#lifecycleAnalysis' ? 'history' : 'daily';
   let lifecycleMetric = 'high_rate';
   const distColors = ['#168a5b', '#5fba7d', '#d8c85c', '#efb256', '#e78155', '#c94f4f'];
   const distLabels = ['15节及以上', '12-14节', '10-11节', '8-9节', '1-7节', '0节'];
@@ -44,15 +44,15 @@
 
   function setHistoryToolbar() {
     const update = document.querySelector('.tools > span');
-    if (update) update.textContent = `最新结算：${DATA.currentDate} · cohort专题：2025-01至2026-08`;
+    if (update) update.textContent = `看板更新：${DATA.currentDate} · 生命周期：2025-01 至 ${lifecycle?.through ?? "2026-08"}`;
     const filter = document.getElementById('filterBtn');
     const ai = document.getElementById('aiBtn');
     const scope = document.getElementById('scopeBtn');
     const importButton = document.getElementById('importBtn');
     if (filter) filter.onclick = () => document.getElementById('lifecycleAnalysis')?.scrollIntoView({ behavior: 'smooth' });
     if (ai) ai.onclick = () => document.getElementById('historyActions')?.scrollIntoView({ behavior: 'smooth' });
-    if (scope) scope.onclick = () => alert('生命周期口径：M1为首单次月；M12+单格汇总月差大于12个月的可观测记录，底部均值每个非空cohort只按该cohort学员数计一次。同月同学员重复记录的完课量求和、达标取最大值；未来月份显示“-”且不参与均值。');
-    if (importButton) importButton.onclick = () => alert('数据源：付费明细.xlsx、25年1月-26年8月完课量数据汇总.xlsx。当前历史数据已补入2501-2608共20个月观察值。');
+    if (scope) scope.onclick = () => alert('生命周期口径：M0为首单当月，M1为首单次月，M12+汇总M13起各月。各阶段同比配对相同首单月份，按有效观察人数计算。');
+    if (importButton) importButton.onclick = () => alert('数据源：既有付费明细、历史完课汇总、港澳月末结算明细及最新学员快照。');
   }
 
   function distributionChart() {
@@ -158,62 +158,123 @@
     return { value: denominator ? numerator / denominator : null, count: denominator };
   }
 
-  function lifecycleMonthSnapshot(observationMonth, metric) {
-    const metricRows = history.lifecycle[metric];
-    const countRows = history.lifecycle.matched_counts;
-    const findRow = (rows, cohort) => rows.find(row => row.cohort === cohort);
-    const year = Number(observationMonth.slice(0, 2));
-    const month = Number(observationMonth.slice(2));
-    return history.lifecycle.columns.slice(0, 12).map((stage, stageIndex) => {
-      const totalMonths = year * 12 + month - stageIndex - 1;
-      const cohortYear = Math.floor((totalMonths - 1) / 12);
-      const cohortMonth = ((totalMonths - 1) % 12) + 1;
-      const cohort = `${String(cohortYear).padStart(2, '0')}${String(cohortMonth).padStart(2, '0')}`;
-      const row = findRow(metricRows, cohort);
-      const countRow = findRow(countRows, cohort);
-      return {
-        stage,
-        cohort,
-        value: row ? row.values[stageIndex] : null,
-        count: countRow ? countRow.values[stageIndex] : 0,
-      };
+  const lifecycle = window.COURSE_LIFECYCLE_DATA;
+  const lifecycleAges = Array.from({ length: 14 }, (_, age) => age);
+  const lifecycleStage = age => age >= 13 ? 'M12+' : `M${age}`;
+  const lifecycleCount = count => count.toLocaleString('zh-CN');
+  const lifecycleCalendar = (cohort, age) => {
+    const [year, month] = cohort.split('-').map(Number);
+    const date = new Date(Date.UTC(year, month - 1 + age, 1));
+    return date.toISOString().slice(0, 7);
+  };
+
+  function lifecyclePoints(stages, age, metric) {
+    const offset = metric === 'high_rate' ? 2 : 0;
+    const entries = age === 13
+      ? Object.entries(stages).filter(([month]) => Number(month) >= 13).map(([, value]) => value)
+      : (stages[age] ? [stages[age]] : []);
+    return entries.reduce((total, values) => ({
+      sum: total.sum + values[offset],
+      count: total.count + values[offset + 1],
+    }), { sum: 0, count: 0 });
+  }
+
+  const lifecycleValue = point => point.count ? point.sum / point.count : null;
+
+  function lifecycleYearComparison(cohorts, metric) {
+    return lifecycleAges.map(age => {
+      const year25 = { sum: 0, count: 0 };
+      const year26 = { sum: 0, count: 0 };
+      const months = [];
+      for (let month = 1; month <= 12; month++) {
+        const key = String(month).padStart(2, '0');
+        const point25 = lifecyclePoints(cohorts[`2025-${key}`] || {}, age, metric);
+        const point26 = lifecyclePoints(cohorts[`2026-${key}`] || {}, age, metric);
+        if (!point25.count || !point26.count) continue;
+        year25.sum += point25.sum;
+        year25.count += point25.count;
+        year26.sum += point26.sum;
+        year26.count += point26.count;
+        months.push(month);
+      }
+      const diff = months.length ? lifecycleValue(year26) - lifecycleValue(year25) : null;
+      return { year25, year26, diff, months };
     });
   }
 
-  const rangeText = (values, formatter) => {
-    const valid = values.filter(value => value != null);
-    if (!valid.length) return '-';
-    return `${formatter(Math.min(...valid))}-${formatter(Math.max(...valid)).replace('+', '')}`;
-  };
-
-  function lifecycleInsights() {
-    const aug26 = lifecycleMonthSnapshot('2608', lifecycleMetric);
-    const jul26 = lifecycleMonthSnapshot('2607', lifecycleMetric);
-    const aug25 = lifecycleMonthSnapshot('2508', lifecycleMetric);
-    const diff = (left, right, index) => left[index].value != null && right[index].value != null ? left[index].value - right[index].value : null;
-    if (lifecycleMetric === 'high_rate') {
-      const earlyYoY = [0, 1, 2, 3, 4, 5, 6].map(index => diff(aug26, aug25, index));
-      const earlyMoM = [0, 1, 2, 3, 4, 5, 6].map(index => diff(aug26, jul26, index));
-      const lateStages = [9, 10, 11].map(index => `${aug26[index].stage}${pctH(aug26[index].value)}`).join('、');
-      return `<div class="lifecycle-analysis-grid"><article><span>8月新生启动明显走强</span><b>M1 ${pctH(aug26[0].value)}，环比${ppH(diff(aug26, jul26, 0))}</b><p>8月新增观察的2607 cohort在M1达${pctH(aug26[0].value)}，较7月2606 cohort高${ppH(diff(aug26, jul26, 0))}，较去年8月2507 cohort高${ppH(diff(aug26, aug25, 0))}；说明8月首月激活、排课承接比7月和去年同期都更强。</p></article><article><span>8月M2-M7全段抬升</span><b>同比提升${rangeText(earlyYoY, ppH)}</b><p>M2-M7分别为${pctH(aug26[1].value)}、${pctH(aug26[2].value)}、${pctH(aug26[3].value)}、${pctH(aug26[4].value)}、${pctH(aug26[5].value)}、${pctH(aug26[6].value)}；较7月同阶段整体提升${rangeText(earlyMoM, ppH)}，早期优势不是单点，而是从新生到M7持续扩散。</p></article><article><span>8月风险集中在后段老生</span><b>${lateStages}低于/贴近66%</b><p>8月M8为${pctH(aug26[7].value)}、M9为${pctH(aug26[8].value)}，但M10-M12仍在66%目标线附近或以下。固定计划只能在新生期完成，后段学员建议在SCRM按M10-M12与低课耗标签分组，下月由SS重点做预约恢复、断课召回和稳定时段维护。</p></article></div>`;
-    }
-    const earlyYoY = [0, 1, 2, 3].map(index => diff(aug26, aug25, index));
-    const lateMoM = [8, 9, 10, 11].map(index => diff(aug26, jul26, index));
-    const lateMin = Math.min(...lateMoM);
-    const lateMax = Math.max(...lateMoM);
-    return `<div class="lifecycle-analysis-grid"><article><span>8月M1课量拉升最明显</span><b>M1 ${numH(aug26[0].value)}节，环比+${numH(diff(aug26, jul26, 0))}节</b><p>2607 cohort首月人均${numH(aug26[0].value)}节，较7月2606 cohort提升${numH(diff(aug26, jul26, 0))}节，较去年8月2507 cohort提升${numH(diff(aug26, aug25, 0))}节；高课耗率同步走高，说明不是只靠套餐门槛，而是首月真实完课强度提高。</p></article><article><span>8月早期课量优势延续到M4</span><b>M1-M4同比+${rangeText(earlyYoY, value => numH(value))}节</b><p>8月M2为${numH(aug26[1].value)}节、M3为${numH(aug26[2].value)}节、M4为${numH(aug26[3].value)}节，均高于去年8月同生命周期；重点要把2607、2606、2605 cohort的强启动动作沉淀成标准化SOP。</p></article><article><span>8月后段课量仍有回落</span><b>M9-M12环比最低${numH(lateMin)}节，最高+${numH(lateMax)}节</b><p>8月M10-M12人均仅${numH(aug26[9].value)}、${numH(aug26[10].value)}、${numH(aug26[11].value)}节，虽高课耗率贴近目标，但真实课量低于早期阶段。建议对M9+学员建立“下月可上课时段+剩余课量+近两周预约”清单，由SS按优先级做召回和补约。</p></article></div>`;
+  function lifecycleSnapshot() {
+    const { date, stages } = lifecycle.snapshot;
+    const display = lifecycleAges.map(age => lifecyclePoints(stages, age, "avg_completion"));
+    const [snapshotYear, snapshotMonth] = date.split("-");
+    return `<details class="lifecycle-snapshot">
+      <summary>${date} 导出快照 · ${Number(snapshotMonth)}月人均已完课量</summary>
+      <p class="lifecycle-note">港澳地区、2025年起首单学员。CSV提供当月完课量，套餐低消和考核资格来自月末结算表。此处按当前月累计值展示。</p>
+      <div class="lifecycle-wrap" tabindex="0"><table class="lifecycle-table" aria-label="${snapshotYear}年${Number(snapshotMonth)}月过程快照"><thead><tr><th scope="col">阶段</th>${lifecycleAges.map(age => `<th scope="col">${lifecycleStage(age)}</th>`).join('')}</tr></thead>
+      <tbody><tr class="lifecycle-average-row"><td>人均课量</td>${display.map(({ sum, count }) => `<td><b>${count ? numH(sum / count) + '节' : '—'}</b><small>${count ? 'n=' + lifecycleCount(count) : ''}</small></td>`).join('')}</tr></tbody></table></div>
+    </details>`;
   }
 
-  function lifecycleTable() {
-    const rows = history.lifecycle[lifecycleMetric];
-    const metricLabel = lifecycleMetric === 'high_rate' ? '高课耗达成' : '人均课量';
-    const formatter = lifecycleMetric === 'high_rate' ? value => pctH(value) : value => numH(value);
-    const body = rows.map(row => `<tr><td>${row.cohort}</td>${row.values.map(value => value == null ? '<td class="is-missing">-</td>' : `<td style="background:${heatColor(value, lifecycleMetric)}"><b>${formatter(value)}</b></td>`).join('')}<td style="background:#eef2f7"><b>${formatter(row.overall)}</b></td></tr>`).join('');
-    const stageAverage = weightedLifecycle(lifecycleMetric);
-    const overallAverage = weightedLifecycleOverall(lifecycleMetric);
-    const averageRow = `<tr class="lifecycle-average-row"><td>非空加权均值</td>${stageAverage.map(stage => `<td><b>${formatter(stage.value)}</b><small>n=${stage.count.toLocaleString('zh-CN')}</small></td>`).join('')}<td><b>${formatter(overallAverage.value)}</b><small>n=${overallAverage.count.toLocaleString('zh-CN')}</small></td></tr>`;
-    return `<div class="heat-legend"><span>低</span><i></i><span>中</span><i></i><span>高</span></div><div class="lifecycle-wrap"><table class="lifecycle-table"><thead><tr><th>首单月</th>${history.lifecycle.columns.map(column => `<th>${column}</th>`).join('')}<th>可观测整体</th></tr></thead><tbody>${body}${averageRow}</tbody></table></div>
-      <div class="lifecycle-note">${metricLabel}按首单 cohort 与生命周期阶段匹配。最后一行只纳入热力表中有值的 cohort：高课耗按各非空 cohort 的达成率×cohort 学员数加权，人均课量按各非空 cohort 的人均课量×cohort 学员数加权；“-”同时排除分子和分母。M1是首单次月；M12+每个非空 cohort 只按该 cohort 学员数计一次。</div>${lifecycleInsights()}`;
+  function lifecyclePanel() {
+    if (!lifecycle) return '';
+    const metric = lifecycleMetric;
+    const isRate = metric === 'high_rate';
+    const label = isRate ? '高课耗达成率' : '人均完课量';
+    const format = value => value == null ? '—' : (isRate ? pctH(value) : `${numH(value)}节`);
+    const delta = value => value == null ? '—' : (isRate
+      ? `${value >= 0 ? '+' : ''}${(value * 100).toFixed(1)}pp`
+      : `${value >= 0 ? '+' : ''}${numH(value)}节`);
+    const comparison = lifecycleYearComparison(lifecycle.cohorts, metric);
+    const stageHeaders = lifecycleAges.map(age => `<th scope="col">${lifecycleStage(age)}</th>`).join('');
+    const yearRows = [['2025年', 'year25'], ['2026年', 'year26']].map(([year, key]) =>
+      `<tr class="lifecycle-average-row"><td>${year}</td>${comparison.map(stage => {
+        const point = stage[key];
+        return `<td><b>${format(lifecycleValue(point))}</b>${point.count ? `<small>n=${lifecycleCount(point.count)}</small>` : ''}</td>`;
+      }).join('')}</tr>`
+    ).join('');
+    const deltaRow = `<tr class="lifecycle-delta-row"><td>同比</td>${comparison.map(stage => {
+      if (stage.diff == null) return '<td class="is-missing">—</td>';
+      const months = stage.months.map(month => `${month}月`).join('、');
+      return `<td class="${stage.diff >= 0 ? 'is-up' : 'is-down'}" title="配对首单月 ${months}"><b>${delta(stage.diff)}</b><small>${stage.months.length}组首单月</small></td>`;
+    }).join('')}</tr>`;
+
+    const heatmapRows = Object.entries(lifecycle.cohorts).map(([month, stages]) => {
+      const cells = lifecycleAges.map(age => {
+        const point = lifecyclePoints(stages, age, metric);
+        const value = lifecycleValue(point);
+        const observation = lifecycleCalendar(month, age);
+        const period = age === 13 && observation <= lifecycle.through ? `${observation}起` : observation;
+        const note = value != null ? `n=${lifecycleCount(point.count)}` : (observation > lifecycle.through ? '等待月末结算' : '无有效记录');
+        const color = value == null ? ' class="is-missing"' : ` style="background:${heatColor(value, metric)}"`;
+        return `<td${color} title="${period} · ${note}"><b>${format(value)}</b></td>`;
+      }).join('');
+      return `<tr${month === '2026-01' ? ' class="lifecycle-year-start"' : ''}><td>${month}<small class="lifecycle-cohort-size">${lifecycleCount(lifecycle.firstOrderSizes[month] ?? 0)} 人</small></td>${cells}</tr>`;
+    }).join('');
+
+    return `<section class="panel history-section" id="lifecycleAnalysis">
+      <div class="panel-head">
+        <div><div class="panel-title">用户生命周期 · 2025 vs 2026</div>
+        <div class="panel-sub">按首单自然月分组 · 月度结算更新至 ${lifecycle.through}</div></div>
+        <div class="history-metric-switch" role="group" aria-label="生命周期指标">
+          <button class="${isRate ? 'active' : ''}" aria-pressed="${isRate}" data-lifecycle-metric="high_rate">高课耗达成</button>
+          <button class="${isRate ? '' : 'active'}" aria-pressed="${!isRate}" data-lifecycle-metric="avg_completion">人均完课量</button>
+        </div>
+      </div>
+      <div class="panel-body">
+        <p class="lifecycle-intro">M0 是首单当月，M1 是首单次月。例如 2025 年 1 月首单的学员，1 月是 M0，2 月是 M1，2026 年 1 月是 M12。</p>
+        <h3>同阶段同比</h3>
+        <div class="lifecycle-wrap" tabindex="0"><table class="lifecycle-table" aria-label="同阶段同比 · ${label}">
+          <thead><tr><th scope="col">首单年份</th>${stageHeaders}</tr></thead><tbody>${yearRows}${deltaRow}</tbody>
+        </table></div>
+        <p class="lifecycle-note">每个阶段只比较两年均有观察值的相同首单月份，按该格有效观察人数加权。n 为人数，pp 为百分点。M12+ 为 M13 起的学员月数。各阶段的配对月份和样本量会变化。</p>
+        ${lifecycleSnapshot()}
+        <h3>首单月热力图</h3>
+        <div class="heat-legend"><span>低</span><i></i><span>中</span><i></i><span>高</span></div>
+        <div class="lifecycle-wrap" tabindex="0"><table class="lifecycle-table" aria-label="首单月热力图 · ${label}">
+          <thead><tr><th scope="col">首单月<small class="lifecycle-cohort-size">港澳首单人数</small></th>${stageHeaders}</tr></thead><tbody>${heatmapRows}</tbody>
+        </table></div>
+        <p class="lifecycle-note">按学员 ID 匹配首付日期，同月重复记录的完课量求和，达标取最大值。2025-01 至 2026-07 沿用历史表达标标记，2026-08 起按港澳结算表的套餐低消与月初课时考核（低消为 0 时按 12 节）。首单人数来自最新 CSV 的港澳学员快照。历史考核表以首单次月起的学员为主，M0 缺少完整的月末完课和达标记录。“—”代表没有有效观察值。</p>
+      </div>
+    </section>`;
   }
 
   function lifecycleNodeAnalysis() {
@@ -298,6 +359,7 @@
     const packageLift = c.low_package_share_2026_same_period - c.low_package_share_2025_jan_aug;
     const content = document.getElementById('content');
     content.innerHTML = `${projectTabs()}
+      ${lifecyclePanel()}
       ${DATA.isSettlement ? renderSettlementReview() + renderCurrentLifecycle() : ''}
       ${renderHistoricalAnalysis()}
       <div class="panel history-section"><div class="panel-body"><b>历史 cohort 专题档案（观察截止2026年8月）</b><p>以下是原始付费与完课记录匹配的专题，保留其原观察期；最新月度结算及生命周期快照见上方。当前SS结算范围与历史全盘样本不同，同比环比用于描述趋势，不能直接归因为运营动作。</p><a href="november-course-review-2026.html">查看11月课耗复盘与行动计划</a></div></div>
@@ -305,7 +367,6 @@
       <section class="history-kpis"><div class="history-kpi"><div class="history-kpi-label"><span>2026人均完课量</span><span>1-8月同期</span></div><div class="history-kpi-value">${numH(c.avg_completion_2026_same_period)}</div><div class="history-kpi-meta">2025年1-8月为${numH(c.avg_completion_2025_jan_aug)}，同比提升${numH(avgLift)}节（${(avgLift/c.avg_completion_2025_jan_aug*100).toFixed(1)}%）</div></div><div class="history-kpi"><div class="history-kpi-label"><span>2026高课耗达成</span><span>1-8月同期</span></div><div class="history-kpi-value">${pctH(c.high_rate_2026_same_period)}</div><div class="history-kpi-meta">较2025年1-8月${pctH(c.high_rate_2025_jan_aug)}提升${ppH(highLift)}</div></div><div class="history-kpi"><div class="history-kpi-label"><span>低消套餐占比</span><span>1-8月同期</span></div><div class="history-kpi-value">${pctH(c.low_package_share_2026_same_period)}</div><div class="history-kpi-meta">较2025年1-8月${pctH(c.low_package_share_2025_jan_aug)}提升${ppH(packageLift)}</div></div><div class="history-kpi"><div class="history-kpi-label"><span>覆盖cohort学员</span><span>去重ID</span></div><div class="history-kpi-value">${history.diagnostics.paid_cohort_students.toLocaleString('zh-CN')}</div><div class="history-kpi-meta">付费明细X列首单日期在2501-2608范围内</div></div></section>
       <section class="panel history-section"><div class="panel-head"><div><div class="panel-title">不同课耗区间占比分析</div><div class="panel-sub">按每个月sheet的完课量分层，100%堆叠展示结构变化</div></div></div><div class="panel-body">${distributionChart()}</div></section>
       <section class="history-grid-2 history-section"><div class="panel"><div class="panel-head"><div><div class="panel-title">1-8月同期人均完课量</div><div class="panel-sub">同一月份并排比较2025与2026；柱顶展示具体课量</div></div></div><div class="panel-body">${completionChart()}${completionPeriodComparison()}</div></div><div class="panel"><div class="panel-head"><div><div class="panel-title">趋势判断</div><div class="panel-sub">区分实际课量与达标门槛</div></div></div><div class="panel-body history-callouts"><div class="history-callout good"><b>同期实际课量小幅改善</b><p>2026年1-8月人均${numH(c.avg_completion_2026_same_period)}节，较2025同期${numH(c.avg_completion_2025_jan_aug)}节提升${numH(avgLift)}节（${(avgLift/c.avg_completion_2025_jan_aug*100).toFixed(1)}%）。1月、6月、7月、8月高于去年同期，2-5月仍有波动。</p></div><div class="history-callout"><b>新cohort早期质量更好</b><p>非空样本加权生命周期中，2026 cohort 的M1达标率${pctH(weightedLifecycle('high_rate','26')[0].value)}、人均${numH(weightedLifecycle('avg_completion','26')[0].value)}节，分别高于2025 cohort 的${pctH(weightedLifecycle('high_rate','25')[0].value)}和${numH(weightedLifecycle('avg_completion','25')[0].value)}节；M2-M6也保持领先。</p></div><div class="history-callout warn"><b>达标率涨幅仍大于实际课量</b><p>同期高课耗达成提升${ppH(highLift)}，而人均课量仅提升${(avgLift/c.avg_completion_2025_jan_aug*100).toFixed(1)}%。必须同步观察套餐门槛变化，不能把全部提升归因于运营。</p></div></div></div></section>
-      <section class="panel history-section" id="lifecycleAnalysis"><div class="panel-head"><div><div class="panel-title">不同用户生命周期的课耗分布</div><div class="panel-sub">纵轴为首单月份，横轴为M1-M12+；红色偏低、黄色居中、绿色偏高</div></div><div class="history-metric-switch"><button class="${lifecycleMetric === 'high_rate' ? 'active' : ''}" data-lifecycle-metric="high_rate">高课耗达成</button><button class="${lifecycleMetric === 'avg_completion' ? 'active' : ''}" data-lifecycle-metric="avg_completion">人均课量</button></div></div><div class="panel-body">${lifecycleTable()}</div></section>
       ${lifecycleNodeAnalysis()}
       <section class="history-grid-2 history-section"><div class="panel"><div class="panel-head"><div><div class="panel-title">套餐结构变化（放大因素）</div><div class="panel-sub">港澳1-8月同期：用于解释门槛效应，不单独作为主因</div></div></div><div class="panel-body history-chart-scroll">${packageChart()}</div></div><div class="panel"><div class="panel-head"><div><div class="panel-title">港澳26年高课耗占比为何高于25年</div><div class="panel-sub">同期61.3% vs 57.2%；主看真实课量与可比生命周期改善</div></div></div><div class="panel-body">${highConsumptionDrivers()}</div></div></section>
       <section class="panel history-section"><div class="panel-head"><div><div class="panel-title">老板汇报结论</div><div class="panel-sub">建议按“结果、主因、风险”三句话呈现</div></div></div><div class="panel-body driver-grid"><article class="driver-card"><span class="driver-tag">结果</span><h3>高课耗率提升4.1pp，实际完成12节以上同步提升3.3pp</h3><p>2026年1-8月高课耗率为<strong>${pctH(c.high_rate_2026_same_period)}</strong>，高于2025同期<strong>${pctH(c.high_rate_2025_jan_aug)}</strong>；0课耗占比下降1.3pp，真实完课结构也在改善。</p></article><article class="driver-card"><span class="driver-tag">主因</span><h3>2026新生早期排课和激活质量更好</h3><p>非空样本加权生命周期中，2026 cohort M1-M6高课耗与人均课量均高于2025 cohort；八个月高课耗同比变化与人均课量变化高度同向。</p></article><article class="driver-card"><span class="driver-tag">风险</span><h3>套餐迁移会放大达标率，老生断课仍未解决</h3><p>套餐结构是放大因素而非当前证据下的主因；非空样本加权高课耗到M9、M12为${pctH(weightedLifecycle('high_rate')[8].value)}和${pctH(weightedLifecycle('high_rate')[11].value)}，需重点治理生命周期中段的持续衰减。</p></article></div></section>
@@ -313,7 +374,7 @@
       <div class="history-quality"><b>数据质量与口径：</b>2507 sheet 有1,223条空ID记录，保留在月度总体图中但无法进入生命周期匹配；2603-2605共2,001条重复学员记录，生命周期按同月同学员聚合（完课量求和、达标取最大值）。付费明细与完课sheet的首付月份在有效匹配记录中无差异。</div>`;
     bindProjectTabs();
     document.querySelectorAll('[data-lifecycle-metric]').forEach(button => {
-      button.onclick = () => { lifecycleMetric = button.dataset.lifecycleMetric; renderHistory(); };
+      button.onclick = () => { lifecycleMetric = button.dataset.lifecycleMetric; renderHistory(); document.querySelector('[data-lifecycle-metric].active')?.focus({ preventScroll: true }); };
     });
     setHistoryToolbar();
   }
@@ -333,4 +394,5 @@
 
   window.renderMain = renderCourseMain;
   renderCourseMain();
+  if (location.hash === '#lifecycleAnalysis') requestAnimationFrame(() => document.getElementById('lifecycleAnalysis')?.scrollIntoView());
 })();
